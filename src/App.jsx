@@ -148,10 +148,42 @@ function getCardTotals(games, { teamId, playerId } = {}) {
   }, { yellow: 0, red: 0 });
 }
 
+const PAGE_ROUTES = {
+  'Overview': '/',
+  'Scoreboard': '/scoreboard',
+  'Fixtures': '/fixtures',
+  'Standings': '/standings',
+  'Statistics': '/statistics',
+  'Teams & players': '/teams',
+  'League rules': '/rules',
+  'League settings': '/settings',
+};
+
+const PATH_PAGES = Object.fromEntries(Object.entries(PAGE_ROUTES).map(([page, path]) => [path, page]));
+
+function getPathRoute() {
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (pathname.startsWith('/teams/')) {
+    const segments = pathname.split('/').filter(Boolean);
+    if (segments.length >= 4 && segments[2] === 'players') {
+      return { page: 'Player profile', profileSelection: { type: 'player', teamId: segments[1], playerId: segments[3] } };
+    }
+    if (segments.length >= 2) {
+      return { page: 'Team profile', profileSelection: { type: 'team', teamId: segments[1] } };
+    }
+  }
+  return { page: PATH_PAGES[pathname] || 'Overview', profileSelection: null };
+}
+
+function navigateTo(path) {
+  if (window.location.pathname !== path) window.history.pushState({}, '', path);
+}
+
 export default function App() {
+  const initialRoute = getPathRoute();
   const [data, setData] = useState(loadData);
-  const [page, setPage] = useState('Overview');
-  const [profileSelection, setProfileSelection] = useState(null);
+  const [page, setPage] = useState(initialRoute.page);
+  const [profileSelection, setProfileSelection] = useState(initialRoute.profileSelection);
   const [modal, setModal] = useState(null);
   const [search, setSearch] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
@@ -167,6 +199,17 @@ export default function App() {
   const cloudReady = useRef(false);
   const lastCloudState = useRef('');
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }, [data]);
+  useEffect(() => {
+    const syncRoute = () => {
+      const route = getPathRoute();
+      setPage(route.page);
+      setProfileSelection(route.profileSelection);
+      setModal(null);
+    };
+    window.addEventListener('popstate', syncRoute);
+    syncRoute();
+    return () => window.removeEventListener('popstate', syncRoute);
+  }, []);
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined;
     let active = true;
@@ -266,9 +309,27 @@ export default function App() {
     notify(!isSupabaseConfigured ? 'Connect Supabase and sign in as an authorized admin to make updates' : authUser ? 'This signed-in account is not authorized to manage the league' : 'Sign in with an authorized league admin account to make updates');
     return false;
   };
-  const changePage = (title) => { setPage(title); setMobileNav(false); if (title === 'League settings') setSettingsDraft(data.league); };
-  const openTeamProfile = (team) => { if (!team) return; setProfileSelection({ type: 'team', teamId: team.id }); setPage('Team profile'); setMobileNav(false); };
-  const openPlayerProfile = (team, player) => { if (!team || !player) return; setProfileSelection({ type: 'player', teamId: team.id, playerId: player.id }); setPage('Player profile'); setMobileNav(false); };
+  const changePage = (title) => {
+    setPage(title);
+    setProfileSelection(null);
+    setMobileNav(false);
+    navigateTo(PAGE_ROUTES[title] || '/');
+    if (title === 'League settings') setSettingsDraft(data.league);
+  };
+  const openTeamProfile = (team) => {
+    if (!team) return;
+    setProfileSelection({ type: 'team', teamId: team.id });
+    setPage('Team profile');
+    navigateTo(`/teams/${encodeURIComponent(team.id)}`);
+    setMobileNav(false);
+  };
+  const openPlayerProfile = (team, player) => {
+    if (!team || !player) return;
+    setProfileSelection({ type: 'player', teamId: team.id, playerId: player.id });
+    setPage('Player profile');
+    navigateTo(`/teams/${encodeURIComponent(team.id)}/players/${encodeURIComponent(player.id)}`);
+    setMobileNav(false);
+  };
   const updateRules = (rules) => {
     if (!requireAdmin()) return;
     setData((current) => ({ ...current, rules }));
@@ -342,7 +403,7 @@ export default function App() {
     <aside className={`sidebar ${mobileNav ? 'open' : ''}`}>
       <div className="brand"><img className="brand-logo" src="/vlss-logo.png" alt="VLSS Viet League Soccer crest" /><span>VLSS<small>Viet League Soccer</small></span><button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close menu"><X size={18} /></button></div>
       <div className="league-switcher"><span className="league-avatar">NS</span><span className="league-meta"><strong>{data.league.name}</strong><small>{data.league.season} season</small></span><ChevronDown size={15} /></div>
-      <nav className="side-nav">{navGroups.map((group) => <div className="nav-group" key={group.label}><span className="nav-label">{group.label}</span>{group.items.map(({ title, icon: Icon }) => <button key={title} className={`nav-item ${page === title ? 'active' : ''}`} onClick={() => changePage(title)}><Icon size={18} strokeWidth={1.9} /><span>{title}</span>{title === 'Fixtures' && <span className="nav-count">{data.games.filter((game) => game.status !== 'complete').length}</span>}</button>)}</div>)}</nav>
+      <nav className="side-nav">{navGroups.map((group) => <div className="nav-group" key={group.label}><span className="nav-label">{group.label}</span>{group.items.map(({ title, icon: Icon }) => <button key={title} className={`nav-item ${(page === title || (title === 'Teams & players' && (page === 'Team profile' || page === 'Player profile'))) ? 'active' : ''}`} onClick={() => changePage(title)}><Icon size={18} strokeWidth={1.9} /><span>{title}</span>{title === 'Fixtures' && <span className="nav-count">{data.games.filter((game) => game.status !== 'complete').length}</span>}</button>)}</div>)}</nav>
       <div className="sidebar-bottom"><div className="season-card"><div className="season-card-icon"><ShieldCheck size={18} /></div><strong>Season in play</strong><p>Keep your league moving. Your next matchday is just around the corner.</p><button onClick={() => changePage('Fixtures')}>View schedule <ArrowRight size={14} /></button></div><button className="profile-button" onClick={() => authUser ? supabase.auth.signOut() : setAuthModal(true)}><span className="profile-avatar">{authUser ? initials(authUser.email || 'Admin') : <Shield size={18} />}</span><span><strong>{authUser ? authUser.email : 'Sign in'}</strong><small>{isLeagueAdmin ? 'Signed in · League admin' : authUser ? 'Signed in · Read only' : 'Not signed in'}</small></span><Ellipsis size={18} /></button></div>
     </aside>
     {mobileNav && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileNav(false)} />}
@@ -484,7 +545,7 @@ function RecordRow({ icon, label, value, detail }) { return <div className="reco
 function SettingsPage({ league, setLeague, isAdmin, onSave, onReset }) {
   const set = (key, value) => setLeague((current) => ({ ...current, [key]: value }));
   return <><PageTitle eyebrow="ADMINISTRATION" title="League settings" subtitle="Set the framework for your season and keep your league running smoothly." action={isAdmin && <button className="button button-primary" onClick={onSave}><Check size={16} /> Save changes</button>} />
-    <div className="settings-layout">{!isAdmin && <section className="panel settings-readonly"><span className="section-kicker">CURRENT SEASON</span><h3>{league.name}</h3><p>{league.season} · Matchday {league.matchDay}</p><p>{league.start ? formatDate(league.start, { month: 'long', day: 'numeric', year: 'numeric' }) : 'Start date not set'} – {league.end ? formatDate(league.end, { month: 'long', day: 'numeric', year: 'numeric' }) : 'End date not set'}</p></section>}<fieldset hidden={!isAdmin} disabled={!isAdmin} className="settings-main settings-fieldset"><section className="panel settings-panel"><div className="settings-section-head"><span className="settings-section-icon lime"><Shield size={18} /></span><div><h3>League identity</h3><p>The essentials your players and supporters see.</p></div></div><div className="form-grid"><label className="field full-field"><span>League name</span><input value={league.name} onChange={(event) => set('name', event.target.value)} placeholder="e.g. VLSS (Viet League Soccer San Jose)" /></label><label className="field"><span>Season label</span><input value={league.season} onChange={(event) => set('season', event.target.value)} placeholder="2025 / 26" /></label><label className="field"><span>Default matchday</span><select value={league.matchDay} onChange={(event) => set('matchDay', event.target.value)}>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => <option key={day}>{day}</option>)}</select></label></div></section>
+    <div className="settings-layout">{!isAdmin && <section className="panel settings-readonly"><span className="section-kicker">CURRENT SEASON</span><h3>{league.name}</h3><p>{league.season} · Matchday {league.matchDay}</p><p>{league.start ? formatDate(league.start, { month: 'long', day: 'numeric', year: 'numeric' }) : 'Start date not set'} – {league.end ? formatDate(league.end, { month: 'long', day: 'numeric', year: 'numeric' }) : 'End date not set'}</p></section>}<fieldset hidden={!isAdmin} disabled={!isAdmin} className="settings-main settings-fieldset"><section className="panel settings-panel"><div className="settings-section-head"><span className="settings-section-icon lime"><Shield size={18} /></span><div><h3>League identity</h3><p>The essentials your players and supporters see.</p></div></div><div className="form-grid"><label className="field full-field"><span>League name</span><input value={league.name} onChange={(event) => set('name', event.target.value)} placeholder="e.g. VLSS (Viet League Soccer San Jose)" required /></label><label className="field"><span>Season label</span><input value={league.season} onChange={(event) => set('season', event.target.value)} placeholder="2025 / 26" /></label><label className="field"><span>Default matchday</span><select value={league.matchDay} onChange={(event) => set('matchDay', event.target.value)}>{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => <option key={day}>{day}</option>)}</select></label></div></section>
       <section className="panel settings-panel"><div className="settings-section-head"><span className="settings-section-icon lavender"><CalendarDays size={18} /></span><div><h3>Season dates & schedule</h3><p>Choose when your season starts and when the final whistle blows.</p></div></div><div className="form-grid"><label className="field"><span>Season start</span><input type="date" value={league.start} onChange={(event) => set('start', event.target.value)} /></label><label className="field"><span>Season end</span><input type="date" value={league.end} onChange={(event) => set('end', event.target.value)} /></label><label className="field"><span>Default kickoff time</span><input type="time" value={league.defaultKickoff || '14:30'} onChange={(event) => set('defaultKickoff', event.target.value)} /></label></div><div className="settings-note"><span><Clock3 size={15} /></span><p>These dates define the season window. Each game can have its own date and kickoff time from the Fixtures page.</p></div></section>
       <section className="panel settings-panel danger-zone"><div className="settings-section-head"><span className="settings-section-icon peach"><SlidersHorizontal size={18} /></span><div><h3>Demo data</h3><p>Restore the original sample league on this device.</p></div></div><button className="button button-secondary" onClick={onReset}>Reset demo data</button></section></fieldset>
       <aside className="settings-aside"><div className="settings-aside-card"><div className="settings-shield"><ShieldCheck size={26} /></div><span className="section-kicker">YOUR LEAGUE</span><h3>Everything in<br />good order.</h3><p>Changes you make here are saved in this browser and reflected across your league pages.</p><div className="settings-check"><Check size={14} /> Auto-saved locally</div></div><div className="admin-tip"><span><CircleHelp size={17} /></span><div><strong>Quick tip</strong><p>Changes to team rosters and match scores update the standings and statistics automatically.</p></div></div></aside></div>
@@ -606,7 +667,7 @@ function TeamCardEditor({ team, cards, onChange }) {
     const current = cards.find((card) => card.playerId === player.id && card.teamId === team.id) || { playerId: player.id, teamId: team.id, yellow: 0, red: 0 };
     onChange([...cards.filter((card) => !(card.playerId === player.id && card.teamId === team.id)), { ...current, [type]: value }]);
   };
-  return <section className="match-card-team"><div className="match-card-team-title"><TeamMark team={team} size="small" /><strong>{team.name}</strong></div>{roster.length ? <div className="match-card-list">{roster.map((player) => <div className="match-card-player" key={player.id}><span className="match-card-player-name"><span>{player.name}</span><small>#{player.number || '—'}</small></span><label className="card-input yellow-input"><span>Y</span><input type="number" min="0" step="1" aria-label={`${player.name} yellow cards`} value={valueFor(player.id, 'yellow')} onChange={(event) => change(player, 'yellow', event.target.value)} /></label><label className="card-input red-input"><span>R</span><input type="number" min="0" step="1" aria-label={`${player.name} red cards`} value={valueFor(player.id, 'red')} onChange={(event) => change(player, 'red', event.target.value)} /></label></div>)}</div> : <p className="roster-empty">Add players to this team roster to record cards.</p>}</section>;
+  return <section className="match-card-team"><div className="match-card-team-title"><TeamMark team={team} size="small" /><strong>{team.name}</strong></div>{roster.length ? <div className="match-card-list">{roster.map((player) => <div className="match-card-player" key={player.id}><span className="match-card-player-name"><span>{player.name}</span><small>#{player.number || '—'}</small></span><label className="card-input yellow-input"><span>Y</span><input type="number" min="0" step="1" aria-label={`${player.name} yellow cards`} value={valueFor(player.id, 'yellow')} onChange={(event) => change(player, 'yellow', event.target.value)} /></label><label className="card-input red-input"><span>R</span><input type="number" min="0" step="1" aria-label={`${player.name} red cards`} value={valueFor(player.id, 'red')} onChange={(event) => change(player, 'red', event.target.value)} /></label></div>)}</div> : <p className="roster-empty">Add players to this team roster to record cards.</p>}<div className="match-card-actions"><button className="button button-secondary" onClick={() => onChange(cards.map((card) => ({ ...card, yellow: 0, red: 0 })))}>Reset cards</button></div></section>;
 }
 function ScoreModal({ game, teams, onClose, onSave }) {
   const home = teams.find((team) => team.id === game.homeId);
