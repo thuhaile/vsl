@@ -123,7 +123,10 @@ function MatchLine({ game, home, away, compact = false, onClick }) {
 }
 
 function calculateStandings(teams, games) {
-  const rows = teams.map((team) => ({ team, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0 }));
+  const rows = teams.map((team) => {
+    const cards = getCardTotals(games, { teamId: team.id });
+    return { team, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0, red: cards.red, yellow: cards.yellow };
+  });
   const byId = new Map(rows.map((row) => [row.team.id, row]));
   games.filter((game) => game.status === 'complete' && Number.isFinite(Number(game.homeScore)) && Number.isFinite(Number(game.awayScore))).forEach((game) => {
     const home = byId.get(game.homeId); const away = byId.get(game.awayId);
@@ -134,7 +137,43 @@ function calculateStandings(teams, games) {
     else if (hs < as) { away.won += 1; away.points += 3; home.lost += 1; }
     else { home.drawn += 1; away.drawn += 1; home.points += 1; away.points += 1; }
   });
-  return rows.sort((a, b) => b.points - a.points || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf).map((row, index) => ({ ...row, rank: index + 1, gd: row.gf - row.ga }));
+
+  const completeGames = games.filter((game) => game.status === 'complete');
+  const pointGroups = new Map();
+  rows.forEach((row) => {
+    if (!pointGroups.has(row.points)) pointGroups.set(row.points, []);
+    pointGroups.get(row.points).push(row);
+  });
+
+  const headToHeadPoints = new Map();
+  pointGroups.forEach((group) => {
+    const tiedIds = new Set(group.map((row) => row.team.id));
+    group.forEach((row) => headToHeadPoints.set(row.team.id, 0));
+    completeGames.forEach((game) => {
+      if (!tiedIds.has(game.homeId) || !tiedIds.has(game.awayId)) return;
+      const home = byId.get(game.homeId); const away = byId.get(game.awayId);
+      if (!home || !away) return;
+      const hs = Number(game.homeScore); const as = Number(game.awayScore);
+      if (hs > as) headToHeadPoints.set(home.team.id, (headToHeadPoints.get(home.team.id) || 0) + 3);
+      else if (hs < as) headToHeadPoints.set(away.team.id, (headToHeadPoints.get(away.team.id) || 0) + 3);
+      else {
+        headToHeadPoints.set(home.team.id, (headToHeadPoints.get(home.team.id) || 0) + 1);
+        headToHeadPoints.set(away.team.id, (headToHeadPoints.get(away.team.id) || 0) + 1);
+      }
+    });
+  });
+
+  return rows.sort((a, b) => {
+    if (b.points !== a.points) return b.points - a.points;
+    if ((headToHeadPoints.get(b.team.id) || 0) !== (headToHeadPoints.get(a.team.id) || 0)) {
+      return (headToHeadPoints.get(b.team.id) || 0) - (headToHeadPoints.get(a.team.id) || 0);
+    }
+    if (b.gf !== a.gf) return b.gf - a.gf;
+    if (a.ga !== b.ga) return a.ga - b.ga;
+    if (a.red !== b.red) return a.red - b.red;
+    if (a.yellow !== b.yellow) return a.yellow - b.yellow;
+    return a.team.name.localeCompare(b.team.name);
+  }).map((row, index) => ({ ...row, rank: index + 1, gd: row.gf - row.ga }));
 }
 function getCardTotals(games, { teamId, playerId } = {}) {
   return games.reduce((totals, game) => {
@@ -448,7 +487,7 @@ function OverviewPage({ isAdmin, data, standings, teamById, games, liveGame, upc
 function MetricCard({ label, value, sub, icon: Icon, tone }) { return <div className="metric-card"><div className={`metric-icon ${tone}`}><Icon size={18} /></div><span className="metric-label">{label}</span><div className="metric-value">{value}</div><span className="metric-sub"><span className="metric-indicator">↗</span> {sub}</span></div>; }
 function TeamFocus({ team }) { return <div className="team-focus"><TeamMark team={team} size="large" /><strong>{team?.name || 'Team TBD'}</strong><small>{team?.short || '—'}</small></div>; }
 function LiveScore({ game, home, away, onClick }) { const content = <><div className="live-score-top"><StatusPill status="live" /><span><span className="pulse-dot" /> 2ND HALF · 68′</span></div><div className="live-score-teams"><div><TeamMark team={home} size="large" /><strong>{home?.name}</strong></div><b>{game.homeScore} <i>:</i> {game.awayScore}</b><div><TeamMark team={away} size="large" /><strong>{away?.name}</strong></div></div><span className="live-score-bottom">{game.venue} {onClick && <ChevronRight size={14} />}</span></>; return onClick ? <button className="live-score" onClick={onClick}>{content}</button> : <div className="live-score live-score-static">{content}</div>; }
-function StandingsTable({ rows, compact = false }) { return <div className={`standings-table-wrap ${compact ? 'compact' : ''}`}><table className="standings-table"><thead><tr><th className="pos-col">#</th><th>Club</th><th>PL</th><th>W</th><th>D</th><th>L</th><th>GD</th><th className="points-col">PTS</th></tr></thead><tbody>{rows.map((row) => <tr key={row.team.id}><td className="position">{row.rank < 4 && <span className={`rank-dot rank-${row.rank}`} />}{row.rank}</td><td><span className="club-cell"><TeamMark team={row.team} size="table" /><strong>{row.team.name}</strong></span></td><td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td className={row.gd > 0 ? 'positive' : row.gd < 0 ? 'negative' : ''}>{row.gd > 0 ? `+${row.gd}` : row.gd}</td><td className="points">{row.points}</td></tr>)}</tbody></table></div>; }
+function StandingsTable({ rows, compact = false }) { return <div className={`standings-table-wrap ${compact ? 'compact' : ''}`}><table className="standings-table"><thead><tr><th className="pos-col">#</th><th>Club</th><th>PL</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th className="points-col">PTS</th></tr></thead><tbody>{rows.map((row) => <tr key={row.team.id}><td className="position">{row.rank < 4 && <span className={`rank-dot rank-${row.rank}`} />}{row.rank}</td><td><span className="club-cell"><TeamMark team={row.team} size="table" /><strong>{row.team.name}</strong></span></td><td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td>{row.gf}</td><td>{row.ga}</td><td className={row.gd > 0 ? 'positive' : row.gd < 0 ? 'negative' : ''}>{row.gd > 0 ? `+${row.gd}` : row.gd}</td><td className="points">{row.points}</td></tr>)}</tbody></table></div>; }
 function EmptyState({ title, detail, action, onClick }) { return <div className="empty-state"><span className="empty-icon"><CalendarDays size={20} /></span><strong>{title}</strong><p>{detail}</p>{action && <button className="text-button" onClick={onClick}>{action} <ArrowRight size={14} /></button>}</div>; }
 function CardTotals({ totals }) { return <span className="card-totals"><span className="yellow-card-count" title="Yellow cards">{totals.yellow} Y</span><span className="red-card-count" title="Red cards">{totals.red} R</span></span>; }
 
