@@ -1,1 +1,9 @@
 /* /index.html 200
+/scoreboard /index.html 200
+/fixtures /index.html 200
+/standings /index.html 200
+/statistics /index.html 200
+/teams /index.html 200
+/rules /index.html 200
+/settings /index.html 200
+/teams/* /index.html 200
