@@ -168,8 +168,10 @@ function calculateStandings(teams, games) {
     if ((headToHeadPoints.get(b.team.id) || 0) !== (headToHeadPoints.get(a.team.id) || 0)) {
       return (headToHeadPoints.get(b.team.id) || 0) - (headToHeadPoints.get(a.team.id) || 0);
     }
+    const goalDifferenceA = a.gf - a.ga;
+    const goalDifferenceB = b.gf - b.ga;
+    if (goalDifferenceB !== goalDifferenceA) return goalDifferenceB - goalDifferenceA;
     if (b.gf !== a.gf) return b.gf - a.gf;
-    if (a.ga !== b.ga) return a.ga - b.ga;
     if (a.red !== b.red) return a.red - b.red;
     if (a.yellow !== b.yellow) return a.yellow - b.yellow;
     return a.team.name.localeCompare(b.team.name);
