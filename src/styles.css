@@ -46,3 +46,20 @@
 @media(max-width:620px){
 	.fixture-row-wrap .match-line{grid-template-columns:43px minmax(0,1fr) 38px minmax(0,1fr);}
 }
+
+/* Keep overview cards and their compact standings table aligned on phones. */
+@media(max-width:620px){
+	.overview-grid,
+	.lower-grid{grid-template-columns:minmax(0,1fr);width:100%;}
+	.overview-grid>.panel,
+	.lower-grid>.panel{width:100%;min-width:0;}
+	.overview-grid>.panel-heading,
+	.overview-grid .panel-heading>div{min-width:0;}
+	.lower-grid>section:first-child .standings-table-wrap.compact{width:100%;min-width:0;overflow:hidden;}
+	.lower-grid>section:first-child .standings-table-wrap.compact .standings-table{width:100%;min-width:0;table-layout:fixed;}
+	.lower-grid>section:first-child .standings-table-wrap.compact th:nth-child(n+4):nth-child(-n+9),
+	.lower-grid>section:first-child .standings-table-wrap.compact td:nth-child(n+4):nth-child(-n+9){display:none;}
+	.lower-grid>section:first-child .standings-table-wrap.compact th:nth-child(2){width:auto;}
+	.lower-grid>section:first-child .standings-table-wrap.compact .club-cell{min-width:0;gap:5px;}
+	.lower-grid>section:first-child .standings-table-wrap.compact .club-cell strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+}
