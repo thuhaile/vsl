@@ -33,3 +33,16 @@
 @media(max-width:620px){.match-events-summary{padding-left:0;padding-right:0;font-size:7px;gap:3px 8px}.match-events-summary strong{font-size:7px}.profile-match-entry .match-events-summary{padding-left:50px}.match-goal-player{grid-template-columns:minmax(0,1fr) auto}}
 .fixture-row-wrap>.match-events-summary{padding-right:108px}
 @media(max-width:620px){.fixture-row-wrap>.match-events-summary{padding-right:0}}
+
+/* Keep fixture columns shrinkable when the 14px readability floor is active. */
+.fixture-row-wrap .match-line{grid-template-columns:64px minmax(0,1fr) 50px minmax(0,1fr) max-content 16px;min-width:0}
+.fixture-row-wrap .match-team{min-width:0;overflow:hidden}
+.fixture-row-wrap .match-team span:last-child{min-width:0}
+
+@media(max-width:1180px){
+	.fixture-row-wrap .match-line{grid-template-columns:48px minmax(0,1fr) 42px minmax(0,1fr);}
+}
+
+@media(max-width:620px){
+	.fixture-row-wrap .match-line{grid-template-columns:43px minmax(0,1fr) 38px minmax(0,1fr);}
+}
