@@ -12,7 +12,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .brand{display:flex;align-items:center;gap:10px;margin:0 10px 33px;font-family:Manrope,sans-serif;font-size:20px;font-weight:800;letter-spacing:-1.1px;line-height:1}
 .brand-logo{width:39px;height:39px;object-fit:contain;border-radius:50%;background:#fff;flex:none}
 .brand-dot{color:var(--green)}
-.brand small{display:block;margin-top:5px;font-family:'DM Sans',sans-serif;color:#7f8b80;font-size:8px;letter-spacing:1.8px;font-weight:600}
+.brand small{display:block;margin-top:5px;font-family:'DM Sans',sans-serif;color:#7f8b80;font-size:12px;letter-spacing:1.8px;font-weight:600}
 .league-switcher{height:62px;border:1px solid #29332c;background:#19231d;border-radius:11px;padding:9px 10px;display:flex;align-items:center;gap:9px;margin-bottom:27px}
 .league-avatar{width:35px;height:35px;border-radius:9px;background:#29362d;color:var(--green);display:grid;place-items:center;font-size:11px;font-weight:700}
 .league-meta{min-width:0;flex:1}
