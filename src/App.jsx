@@ -138,7 +138,9 @@ function calculateStandings(teams, games) {
     else { home.drawn += 1; away.drawn += 1; home.points += 1; away.points += 1; }
   });
 
-  const completeGames = games.filter((game) => game.status === 'complete');
+  const completeGames = games.filter((game) =>
+    game.status === 'complete' && Number.isFinite(Number(game.homeScore)) && Number.isFinite(Number(game.awayScore))
+  );
   const pointGroups = new Map();
   rows.forEach((row) => {
     if (!pointGroups.has(row.points)) pointGroups.set(row.points, []);
@@ -164,14 +166,18 @@ function calculateStandings(teams, games) {
   });
 
   return rows.sort((a, b) => {
+    // League points rank first; subsequent comparisons are the tie-break order.
     if (b.points !== a.points) return b.points - a.points;
+    // Head-to-head points among teams tied on league points.
     if ((headToHeadPoints.get(b.team.id) || 0) !== (headToHeadPoints.get(a.team.id) || 0)) {
       return (headToHeadPoints.get(b.team.id) || 0) - (headToHeadPoints.get(a.team.id) || 0);
     }
     const goalDifferenceA = a.gf - a.ga;
     const goalDifferenceB = b.gf - b.ga;
+    // Final goal difference, then total goals scored.
     if (goalDifferenceB !== goalDifferenceA) return goalDifferenceB - goalDifferenceA;
     if (b.gf !== a.gf) return b.gf - a.gf;
+    // Fewer disciplinary cards rank higher.
     if (a.red !== b.red) return a.red - b.red;
     if (a.yellow !== b.yellow) return a.yellow - b.yellow;
     return a.team.name.localeCompare(b.team.name);
